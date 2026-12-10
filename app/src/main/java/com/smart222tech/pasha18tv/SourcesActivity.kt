@@ -30,6 +30,8 @@ import com.smart222tech.pasha18tv.providers.ProviderSearchResult
 import com.smart222tech.pasha18tv.providers.ProviderType
 import com.smart222tech.pasha18tv.security.AdultPinStore
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 
 private val SourcesBg = Color(0xFF080B12)
 private val SourcesPanel = Color(0xFF151C29)
@@ -61,6 +63,9 @@ private fun SourcesManagerScreen(openUrl: (String) -> Unit, onBack: () -> Unit) 
     var pinEntry by remember { mutableStateOf("") }
     var newPin by remember { mutableStateOf("") }
     var pinDialog by remember { mutableStateOf(false) }
+    var manifestDialog by remember { mutableStateOf(false) }
+    var manifestJson by remember { mutableStateOf("") }
+    var healthChecking by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<ProviderSearchResult>>(emptyList()) }
@@ -132,11 +137,23 @@ private fun SourcesManagerScreen(openUrl: (String) -> Unit, onBack: () -> Unit) 
             }
             status?.let { Text(it, color = Color(0xFFFF9A82)) }
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 categories.forEach { item ->
                     FilterChip(selected = selectedCategory == item, onClick = { selectedCategory = item }, label = { Text(item) })
                 }
                 Spacer(Modifier.weight(1f))
+                TextButton(onClick = {
+                    healthChecking = true
+                    scope.launch {
+                        val checks = manager.enabled().filter { it.type == ProviderType.WEB_SITE }.map { provider ->
+                            async { manager.checkHealth(provider) }
+                        }.awaitAll()
+                        val online = checks.count { it.available }
+                        status = "Проверка завершена: $online из ${checks.size} сайтов ответили."
+                        healthChecking = false
+                    }
+                }, enabled = !healthChecking) { Text(if (healthChecking) "Проверяю…" else "Проверить") }
+                TextButton(onClick = { manifestDialog = true }) { Text("Добавить JSON") }
                 TextButton(onClick = { pinDialog = true }) { Text(if (pinStore.isConfigured()) "Изменить PIN" else "Установить PIN") }
             }
             Text("Каталог сайтов · включение и отключение управляется отдельно для каждого источника", color = SourcesMuted, fontSize = 12.sp)
@@ -153,6 +170,28 @@ private fun SourcesManagerScreen(openUrl: (String) -> Unit, onBack: () -> Unit) 
                 }
             }
         }
+    }
+
+    if (manifestDialog) {
+        AlertDialog(
+            onDismissRequest = { manifestDialog = false; manifestJson = "" },
+            title = { Text("Добавить манифест источника") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Вставь JSON-манифест. Разрешены только HTTPS-адреса; приложение не запускает загружаемый код.")
+                    OutlinedTextField(value = manifestJson, onValueChange = { manifestJson = it }, modifier = Modifier.fillMaxWidth(), minLines = 5, maxLines = 8, label = { Text("JSON manifest") })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching { manager.importManifest(manifestJson) }
+                        .onSuccess { providers = manager.all(); status = "Источник ${it.name} добавлен." }
+                        .onFailure { status = "Манифест не принят: ${it.message}" }
+                    manifestDialog = false; manifestJson = ""
+                }, enabled = manifestJson.isNotBlank()) { Text("Добавить") }
+            },
+            dismissButton = { TextButton(onClick = { manifestDialog = false; manifestJson = "" }) { Text("Отмена") } }
+        )
     }
 
     if (pinDialog) {
