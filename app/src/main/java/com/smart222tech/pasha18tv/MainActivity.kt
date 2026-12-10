@@ -220,6 +220,10 @@ private fun PashxxxApp() {
                     NavItem("◎", tr(language, "Браузер", "Browser"), false, onMoveRight = { menuVisible = false }) {
                         context.startActivity(Intent(context, TvBrowserActivity::class.java))
                     }
+                    NavItem("▦", tr(language, "Источники", "Sources"), false, onMoveRight = { menuVisible = false }) {
+                        menuVisible = false
+                        context.startActivity(Intent(context, SourcesActivity::class.java))
+                    }
                     Spacer(Modifier.weight(1f))
                     NavItem("⚙", tr(language, "Настройки", "Settings"), tab == Tab.SETTINGS, onMoveRight = { menuVisible = false }) { tab = Tab.SETTINGS; menuVisible = false }
                     Text("18+  •  PASHXXX", color = Muted, fontSize = 10.sp)
