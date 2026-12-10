@@ -1,0 +1,105 @@
+package com.smart222tech.pasha18tv.providers
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+class ProviderManager(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("pashxxx_providers", Context.MODE_PRIVATE)
+    private val manifests = linkedMapOf<String, ProviderManifest>()
+    private val health = linkedMapOf<String, ProviderHealth>()
+
+    @Synchronized
+    fun registerBuiltIns(items: List<ProviderManifest>) {
+        items.forEach { manifests[it.id] = it.copy(enabled = prefs.getBoolean("enabled_${it.id}", it.enabled)) }
+    }
+
+    @Synchronized
+    fun all(): List<ProviderManifest> = manifests.values.toList()
+
+    @Synchronized
+    fun enabled(): List<ProviderManifest> = manifests.values.filter { it.enabled }
+
+    @Synchronized
+    fun setEnabled(id: String, enabled: Boolean) {
+        val current = manifests[id] ?: return
+        val next = current.copy(enabled = enabled)
+        manifests[id] = next
+        prefs.edit().putBoolean("enabled_$id", enabled).apply()
+    }
+
+    @Synchronized
+    fun healthSnapshot(): List<ProviderHealth> = health.values.toList()
+
+    @Synchronized
+    fun recordHealth(item: ProviderHealth) { health[item.providerId] = item }
+
+    fun importManifest(json: String): ProviderManifest {
+        val manifest = ProviderManifestParser.parse(json)
+        synchronized(this) {
+            require(!manifests.containsKey(manifest.id)) { "Provider already exists: ${manifest.id}" }
+            manifests[manifest.id] = manifest
+            prefs.edit().putBoolean("enabled_${manifest.id}", manifest.enabled).apply()
+        }
+        return manifest
+    }
+
+    fun exportManifest(manifest: ProviderManifest): String = JSONObject().apply {
+        put("id", manifest.id); put("name", manifest.name); put("description", manifest.description)
+        put("version", manifest.version); put("type", manifest.type.name.lowercase())
+        put("url", manifest.baseUrl); put("language", manifest.language)
+        put("ageRating", manifest.ageRating); put("enabled", manifest.enabled); put("trusted", manifest.trusted)
+    }.toString(2)
+
+    suspend fun checkHealth(manifest: ProviderManifest): ProviderHealth {
+        val started = System.currentTimeMillis()
+        val result = runCatching {
+            val connection = (URL(manifest.baseUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 7000; readTimeout = 7000; requestMethod = "HEAD"
+                instanceFollowRedirects = true
+            }
+            try {
+                val code = connection.responseCode
+                code in 200..499
+            } finally { connection.disconnect() }
+        }
+        val state = ProviderHealth(
+            providerId = manifest.id,
+            checkedAtEpochMs = System.currentTimeMillis(),
+            available = result.getOrDefault(false),
+            latencyMs = System.currentTimeMillis() - started,
+            message = result.exceptionOrNull()?.message
+        )
+        recordHealth(state)
+        return state
+    }
+
+    companion object {
+        fun builtInProviders(): List<ProviderManifest> = listOf(
+            ProviderManifest("adultembed.catalog", "AdultEmbed", "Existing native API catalogue", ProviderType.JSON_API, "https://adultembed.com", "en", "18+", true, true),
+            ProviderManifest("site.pornhub", "Pornhub", type = ProviderType.WEB_SITE, baseUrl = "https://www.pornhub.com/"),
+            ProviderManifest("site.xvideos", "XVideos", type = ProviderType.WEB_SITE, baseUrl = "https://www.xvideos.com/"),
+            ProviderManifest("site.xhamster", "xHamster", type = ProviderType.WEB_SITE, baseUrl = "https://xhamster.com/"),
+            ProviderManifest("site.xnxx", "XNXX", type = ProviderType.WEB_SITE, baseUrl = "https://www.xnxx.com/"),
+            ProviderManifest("site.redtube", "RedTube", type = ProviderType.WEB_SITE, baseUrl = "https://www.redtube.com/"),
+            ProviderManifest("site.youporn", "YouPorn", type = ProviderType.WEB_SITE, baseUrl = "https://www.youporn.com/"),
+            ProviderManifest("site.tube8", "Tube8", type = ProviderType.WEB_SITE, baseUrl = "https://www.tube8.com/"),
+            ProviderManifest("site.spankbang", "SpankBang", type = ProviderType.WEB_SITE, baseUrl = "https://spankbang.com/"),
+            ProviderManifest("site.eporner", "Eporner", type = ProviderType.WEB_SITE, baseUrl = "https://www.eporner.com/"),
+            ProviderManifest("site.tnaflix", "TnaFlix", type = ProviderType.WEB_SITE, baseUrl = "https://www.tnaflix.com/"),
+            ProviderManifest("site.porncom", "Porn.com", type = ProviderType.WEB_SITE, baseUrl = "https://www.porn.com/"),
+            ProviderManifest("site.porntrex", "PornTrex", type = ProviderType.WEB_SITE, baseUrl = "https://www.porntrex.com/"),
+            ProviderManifest("site.motherless", "Motherless", type = ProviderType.WEB_SITE, baseUrl = "https://motherless.com/"),
+            ProviderManifest("site.onlyfans", "OnlyFans", type = ProviderType.WEB_SITE, baseUrl = "https://onlyfans.com/"),
+            ProviderManifest("site.fansly", "Fansly", type = ProviderType.WEB_SITE, baseUrl = "https://fansly.com/"),
+            ProviderManifest("site.manyvids", "ManyVids", type = ProviderType.WEB_SITE, baseUrl = "https://www.manyvids.com/"),
+            ProviderManifest("site.chaturbate", "Chaturbate", type = ProviderType.WEB_SITE, baseUrl = "https://chaturbate.com/"),
+            ProviderManifest("site.stripchat", "Stripchat", type = ProviderType.WEB_SITE, baseUrl = "https://stripchat.com/"),
+            ProviderManifest("site.livejasmin", "LiveJasmin", type = ProviderType.WEB_SITE, baseUrl = "https://www.livejasmin.com/"),
+            ProviderManifest("site.bongacams", "BongaCams", type = ProviderType.WEB_SITE, baseUrl = "https://www.bongacams.com/"),
+            ProviderManifest("site.camsoda", "CamSoda", type = ProviderType.WEB_SITE, baseUrl = "https://www.camsoda.com/")
+        )
+    }
+}
