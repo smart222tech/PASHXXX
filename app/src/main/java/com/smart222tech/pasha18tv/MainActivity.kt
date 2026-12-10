@@ -58,6 +58,9 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import com.smart222tech.pasha18tv.security.AdultPinStore
+import com.smart222tech.pasha18tv.providers.PlaybackManager
+import com.smart222tech.pasha18tv.providers.PlaybackRequest
+import com.smart222tech.pasha18tv.providers.PlaybackKind
 
 private val Bg = Color(0xFF080B12)
 private val Panel = Color(0xFF151C29)
@@ -381,7 +384,25 @@ if (tab != Tab.FAVORITES) {
 
                 }
             }
-            is Page.Player -> EmbeddedPlayer(current.video) { page = Page.Browse }
+            is Page.Player -> {
+                val playbackRequest = runCatching {
+                    PlaybackManager.validate(
+                        PlaybackRequest(
+                            providerId = "adultembed.catalog",
+                            uri = Uri.parse(current.video.playerUrl),
+                            kind = PlaybackKind.EMBED_PAGE
+                        )
+                    )
+                }
+                if (playbackRequest.isSuccess) {
+                    EmbeddedPlayer(current.video) { page = Page.Browse }
+                } else {
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Недопустимый адрес воспроизведения", color = Color.White, fontSize = 22.sp)
+                        TextButton(onClick = { page = Page.Browse }) { Text("Назад") }
+                    }
+                }
+            }
         }
     }
 }
