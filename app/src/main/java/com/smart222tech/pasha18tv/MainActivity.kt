@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException
 import android.widget.Toast
 import android.net.Uri
 import android.view.View
+import android.view.KeyEvent
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.os.Bundle
@@ -505,11 +506,56 @@ private fun EmbeddedPlayer(video: VideoEntry, onBack: () -> Unit) {
         }
         Button(
             onClick = {
-                playerWebView?.evaluateJavascript(
-                    "(function(){var v=document.querySelector('video');if(v){v.muted=false;v.play().catch(function(){v.muted=true;v.play().catch(function(){});});}else{var b=document.querySelector('button,[role=button]');if(b)b.click();}})()",
-                    null
-                )
-                playerWebView?.requestFocus(View.FOCUS_DOWN)
+                playerWebView?.let { webView ->
+                    // First try the native HTML5 video and common player controls.
+                    // If the player is inside an iframe, direct JS access may be blocked
+                    // by the browser's same-origin policy; the D-pad event below then
+                    // gives the embedded page a real user interaction.
+                    val playScript = """
+                        (function(){
+                          function activate(doc){
+                            try {
+                              var video = doc.querySelector('video');
+                              if (video) {
+                                video.controls = true;
+                                video.muted = false;
+                                var promise = video.play();
+                                if (promise && promise.catch) promise.catch(function(){});
+                                return true;
+                              }
+                              var selectors = [
+                                'button[aria-label*="play" i]',
+                                '[role="button"][aria-label*="play" i]',
+                                'button[class*="play" i]',
+                                '[class*="play-button" i]',
+                                '[data-testid*="play" i]'
+                              ];
+                              for (var i=0; i<selectors.length; i++) {
+                                var button = doc.querySelector(selectors[i]);
+                                if (button) { button.click(); return true; }
+                              }
+                              var frames = doc.querySelectorAll('iframe');
+                              for (var j=0; j<frames.length; j++) {
+                                try {
+                                  var child = frames[j].contentDocument || frames[j].contentWindow.document;
+                                  if (child && activate(child)) return true;
+                                } catch (e) { /* Cross-origin frame: let WebView handle D-pad input. */ }
+                              }
+                            } catch (e) {}
+                            return false;
+                          }
+                          return activate(document);
+                        })();
+                    """.trimIndent()
+                    webView.evaluateJavascript(playScript, null)
+                    webView.post {
+                        webView.requestFocus(View.FOCUS_DOWN)
+                        val down = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)
+                        val up = KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER)
+                        webView.dispatchKeyEvent(down)
+                        webView.dispatchKeyEvent(up)
+                    }
+                }
             },
             modifier = Modifier.align(Alignment.Center).focusRequester(playFocusRequester).padding(12.dp)
         ) { Text("▶  Воспроизвести") }
