@@ -57,6 +57,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import com.smart222tech.pasha18tv.security.AdultPinStore
 
 private val Bg = Color(0xFF080B12)
 private val Panel = Color(0xFF151C29)
@@ -135,6 +136,10 @@ class MainActivity : ComponentActivity() {
 private fun PashxxxApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("pashxxx_favorites", 0) }
+    val adultPinStore = remember { AdultPinStore(context) }
+    var adultPinUnlocked by remember { mutableStateOf(!adultPinStore.isConfigured()) }
+    var adultPinInput by remember { mutableStateOf("") }
+    var adultPinError by remember { mutableStateOf<String?>(null) }
     var favorites by remember { mutableStateOf(prefs.getStringSet("ids", emptySet())?.toSet() ?: emptySet()) }
     var page by remember { mutableStateOf<Page>(Page.Browse) }
     var tab by remember { mutableStateOf(Tab.HOME) }
@@ -175,7 +180,7 @@ private fun PashxxxApp() {
         }
     }
     LaunchedEffect(Unit) {
-        if (accepted18) {
+        if (accepted18 && adultPinUnlocked) {
             try { categories = AdultEmbedRepository.categories(); loadCatalog() }
             catch (t: Throwable) { error = "Не удалось подключиться к каталогу: ${t.message}" }
         }
@@ -193,18 +198,54 @@ private fun PashxxxApp() {
             text = { Text(tr(language, "Приложение содержит материалы для совершеннолетних. Подтверди, что тебе исполнилось 18 лет.", "This app contains adult content. Please confirm that you are 18 or older.")) },
             confirmButton = { TextButton(onClick = {
                 accepted18 = true; prefs.edit().putBoolean("age_ok", true).apply()
-                scope.launch {
-                    loading = true
-                    try { categories = AdultEmbedRepository.categories(); val result = AdultEmbedRepository.videos(); videos = result.items; hasNextPage = result.hasNext; hasPreviousPage = result.hasPrevious; totalVideos = result.total; catalogPage = 1 }
-                    catch (t: Throwable) { error = "Ошибка каталога: ${t.message}" }
-                    finally { loading = false }
+                adultPinUnlocked = !adultPinStore.isConfigured()
+                if (adultPinUnlocked) {
+                    scope.launch {
+                        loading = true
+                        try { categories = AdultEmbedRepository.categories(); val result = AdultEmbedRepository.videos(); videos = result.items; hasNextPage = result.hasNext; hasPreviousPage = result.hasPrevious; totalVideos = result.total; catalogPage = 1 }
+                        catch (t: Throwable) { error = "Ошибка каталога: ${t.message}" }
+                        finally { loading = false }
+                    }
                 }
             }) { Text(tr(language, "Мне есть 18 лет", "I am 18 or older")) } },
             dismissButton = { TextButton(onClick = { (context as? ComponentActivity)?.finish() }) { Text(tr(language, "Выйти", "Exit")) } }
         )
     }
 
-    Surface(Modifier.fillMaxSize(), color = Bg) {
+    else if (!adultPinUnlocked) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("PASHXXX · PIN") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr(language, "Введи PIN для доступа к взрослому разделу.", "Enter your PIN to unlock the adult section."))
+                    OutlinedTextField(value = adultPinInput, onValueChange = { value -> if (value.length <= 8 && value.all(Char::isDigit)) adultPinInput = value }, label = { Text("PIN") }, singleLine = true)
+                    adultPinError?.let { Text(it, color = Color(0xFFFF9A82)) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (adultPinStore.verify(adultPinInput)) {
+                        adultPinUnlocked = true
+                        adultPinInput = ""
+                        adultPinError = null
+                        scope.launch {
+                            loading = true
+                            try { categories = AdultEmbedRepository.categories(); loadCatalog() }
+                            catch (t: Throwable) { error = "Ошибка каталога: ${t.message}" }
+                            finally { loading = false }
+                        }
+                    } else {
+                        adultPinInput = ""
+                        adultPinError = tr(language, "Неверный PIN", "Incorrect PIN")
+                    }
+                }, enabled = adultPinInput.length in 4..8) { Text(tr(language, "Разблокировать", "Unlock")) }
+            },
+            dismissButton = { TextButton(onClick = { (context as? ComponentActivity)?.finish() }) { Text(tr(language, "Выйти", "Exit")) } }
+        )
+    }
+
+    if (accepted18 && adultPinUnlocked) Surface(Modifier.fillMaxSize(), color = Bg) {
         when (val current = page) {
             Page.Browse -> Row(Modifier.fillMaxSize().padding(22.dp)) {
                 if (menuVisible) Column(
