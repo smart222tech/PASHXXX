@@ -1,6 +1,6 @@
 package com.smart222tech.pasha18tv.providers
 
-enum class ProviderType { JSON_API, WEB_SITE, PLAYLIST, DEEPLINKS, EVENTS }
+enum class ProviderType { JSON_API, WEB_SITE, PLAYLIST, DEEPLINKS, EVENTS, UNRESOLVED }
 
 data class ProviderManifest(
     val id: String,
