@@ -78,7 +78,7 @@ private fun SourcesManagerScreen(openUrl: (String) -> Unit, onBack: () -> Unit) 
         provider.id in setOf("site.chaturbate", "site.stripchat", "site.livejasmin", "site.bongacams", "site.camsoda") -> "Live"
         else -> "Видео"
     }
-    val visible = providers.filter { it.type == ProviderType.WEB_SITE && (selectedCategory == "Все" || category(it) == selectedCategory) }
+    val visible = providers.filter { (it.type == ProviderType.WEB_SITE || it.type == ProviderType.UNRESOLVED) && (selectedCategory == "Все" || category(it) == selectedCategory) }
 
     if (!unlocked) {
         Surface(Modifier.fillMaxSize(), color = SourcesBg) {
@@ -162,10 +162,11 @@ private fun SourcesManagerScreen(openUrl: (String) -> Unit, onBack: () -> Unit) 
                 items(visible, key = { it.id }) { provider ->
                     SourceTile(
                         provider.name,
-                        category(provider) + " · " + provider.baseUrl.removePrefix("https://").removeSuffix("/"),
+                        if (provider.type == ProviderType.UNRESOLVED) "Нужен точный URL" else category(provider) + " · " + provider.baseUrl.removePrefix("https://").removeSuffix("/"),
                         enabled = provider.enabled,
+                        toggleEnabled = provider.type == ProviderType.WEB_SITE,
                         onToggle = { enabled -> manager.setEnabled(provider.id, enabled); providers = manager.all() },
-                        onClick = { if (provider.enabled) openUrl(provider.baseUrl) else status = "Сначала включи источник переключателем" }
+                        onClick = { if (provider.type == ProviderType.UNRESOLVED) status = "Для ${provider.name} нужен подтверждённый адрес сайта." else if (provider.enabled) openUrl(provider.baseUrl) else status = "Сначала включи источник переключателем" }
                     )
                 }
             }
@@ -218,7 +219,7 @@ private fun SourcesManagerScreen(openUrl: (String) -> Unit, onBack: () -> Unit) 
 }
 
 @Composable
-private fun SourceTile(title: String, subtitle: String, enabled: Boolean = true, onToggle: (Boolean) -> Unit = {}, onClick: () -> Unit) {
+private fun SourceTile(title: String, subtitle: String, enabled: Boolean = true, toggleEnabled: Boolean = true, onToggle: (Boolean) -> Unit = {}, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.focusable()
@@ -228,7 +229,7 @@ private fun SourceTile(title: String, subtitle: String, enabled: Boolean = true,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, modifier = Modifier.weight(1f), color = if (focused) Color.Black else Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Switch(checked = enabled, onCheckedChange = onToggle)
+            Switch(checked = enabled, onCheckedChange = onToggle, enabled = toggleEnabled)
         }
         Spacer(Modifier.height(4.dp))
         Text(subtitle, color = if (focused) Color(0xFF282828) else SourcesMuted, fontSize = 11.sp, maxLines = 2)
