@@ -295,11 +295,16 @@ if (tab != Tab.FAVORITES) {
                                         val isFirst = video.id == shown.firstOrNull()?.id
                                         VideoCard(video, modifier = if (isFirst) Modifier.focusRequester(firstVideoFocusRequester) else Modifier,
                                             onCardFocus = { focused -> if (focused) menuVisible = false }) {
+                                        // Hide navigation before leaving the catalogue so it never remains over playback.
+                                        menuVisible = false
                                         if (externalPlayer == "builtin") page = Page.Player(video)
                                         else {
                                             val packageName = if (externalPlayer == "vlc") "org.videolan.vlc" else "com.mxtech.videoplayer.ad"
                                             val label = if (externalPlayer == "vlc") "VLC" else "MX Player"
-                                            openExternal(context, video, packageName, "$label не найден или не поддерживает страницу источника. Открываю встроенный плеер.") { page = Page.Player(video) }
+                                            openExternal(context, video, packageName, "$label не найден или не поддерживает страницу источника. Открываю встроенный плеер.") {
+                                                menuVisible = false
+                                                page = Page.Player(video)
+                                            }
                                         }
                                     }
                                     }
@@ -326,7 +331,7 @@ if (tab != Tab.FAVORITES) {
                         Text(video.synopsis, color = Color(0xFFD2D8E2), fontSize = 15.sp)
                         Spacer(Modifier.height(20.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Button(onClick = { page = Page.Player(video) }) { Text(tr(language, "▶ Смотреть", "▶ Watch"), color = Color.Black) }
+                            Button(onClick = { menuVisible = false; page = Page.Player(video) }) { Text(tr(language, "▶ Смотреть", "▶ Watch"), color = Color.Black) }
                             OutlinedButton(onClick = {
                                 favorites = if (video.id in favorites) favorites - video.id else favorites + video.id
                                 prefs.edit().putStringSet("ids", favorites).apply()
@@ -420,7 +425,44 @@ private fun EmbeddedPlayer(video: VideoEntry, onBack: () -> Unit) {
                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                 isFocusable = true
                 isFocusableInTouchMode = true
-                webChromeClient = WebChromeClient()
+                // Support HTML5 fullscreen video on Android TV / Fire TV.
+                webChromeClient = object : WebChromeClient() {
+                    private var fullscreenView: View? = null
+                    private var fullscreenCallback: CustomViewCallback? = null
+
+                    override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                        if (view == null || fullscreenView != null) {
+                            callback?.onCustomViewHidden()
+                            return
+                        }
+                        val activity = ctx as? Activity ?: return
+                        val decor = activity.window.decorView as? FrameLayout ?: return
+                        (view.parent as? ViewGroup)?.removeView(view)
+                        fullscreenView = view
+                        fullscreenCallback = callback
+                        decor.addView(view, FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        ))
+                        activity.window.decorView.systemUiVisibility =
+                            (View.SYSTEM_UI_FLAG_FULLSCREEN
+                                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN)
+                    }
+
+                    override fun onHideCustomView() {
+                        val activity = ctx as? Activity
+                        val decor = activity?.window?.decorView as? FrameLayout
+                        fullscreenView?.let { decor?.removeView(it) }
+                        fullscreenView = null
+                        fullscreenCallback?.onCustomViewHidden()
+                        fullscreenCallback = null
+                        activity?.window?.decorView?.systemUiVisibility = 0
+                    }
+                }
                 webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView, url: String) {
                         super.onPageFinished(view, url)
