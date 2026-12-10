@@ -45,3 +45,9 @@ Build retry.
 
 
 Build validation: browser address field uses a single-line maxLines setting.
+
+## Additional source entry points
+
+- **Pornhub** opens the official website in the built-in TV browser. Access remains subject to the app's existing 18+ confirmation and the website's own regional, account, and age checks.
+- **Dobbelina Repository** opens the upstream GitHub repository page in the TV browser so its repository metadata and add-on packages can be inspected.
+- **Kodi** launches the installed Kodi app when present. Kodi add-ons themselves still require Kodi's runtime; PASHXXX does not execute Kodi Python add-ons natively.
