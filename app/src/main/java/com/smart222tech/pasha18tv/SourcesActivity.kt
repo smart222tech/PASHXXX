@@ -73,7 +73,7 @@ private fun SourcesManagerScreen(openUrl: (String) -> Unit, onBack: () -> Unit) 
         provider.id in setOf("site.chaturbate", "site.stripchat", "site.livejasmin", "site.bongacams", "site.camsoda") -> "Live"
         else -> "Видео"
     }
-    val visible = providers.filter { it.type == ProviderType.WEB_SITE && it.enabled && (selectedCategory == "Все" || category(it) == selectedCategory) }
+    val visible = providers.filter { it.type == ProviderType.WEB_SITE && (selectedCategory == "Все" || category(it) == selectedCategory) }
 
     if (!unlocked) {
         Surface(Modifier.fillMaxSize(), color = SourcesBg) {
@@ -100,7 +100,7 @@ private fun SourcesManagerScreen(openUrl: (String) -> Unit, onBack: () -> Unit) 
                     Text("Источники и глобальный поиск", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("${visible.size} активных сайтов", color = SourcesMuted)
+                Text("${providers.count { it.type == ProviderType.WEB_SITE && it.enabled }} активных сайтов", color = SourcesMuted)
             }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -143,7 +143,13 @@ private fun SourcesManagerScreen(openUrl: (String) -> Unit, onBack: () -> Unit) 
             Spacer(Modifier.height(8.dp))
             LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 190.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(visible, key = { it.id }) { provider ->
-                    SourceTile(provider.name, category(provider) + " · " + provider.baseUrl.removePrefix("https://").removeSuffix("/"), onClick = { openUrl(provider.baseUrl) })
+                    SourceTile(
+                        provider.name,
+                        category(provider) + " · " + provider.baseUrl.removePrefix("https://").removeSuffix("/"),
+                        enabled = provider.enabled,
+                        onToggle = { enabled -> manager.setEnabled(provider.id, enabled); providers = manager.all() },
+                        onClick = { if (provider.enabled) openUrl(provider.baseUrl) else status = "Сначала включи источник переключателем" }
+                    )
                 }
             }
         }
@@ -173,15 +179,18 @@ private fun SourcesManagerScreen(openUrl: (String) -> Unit, onBack: () -> Unit) 
 }
 
 @Composable
-private fun SourceTile(title: String, subtitle: String, onClick: () -> Unit) {
+private fun SourceTile(title: String, subtitle: String, enabled: Boolean = true, onToggle: (Boolean) -> Unit = {}, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.focusable()
             .background(if (focused) SourcesAccent else SourcesPanel, RoundedCornerShape(13.dp))
             .border(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color(0xFF263246), RoundedCornerShape(13.dp))
-            .clickable(onClick = onClick).padding(14.dp)
+            .clickable(onClick = onClick).padding(12.dp)
     ) {
-        Text(title, color = if (focused) Color.Black else Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, modifier = Modifier.weight(1f), color = if (focused) Color.Black else Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Switch(checked = enabled, onCheckedChange = onToggle)
+        }
         Spacer(Modifier.height(4.dp))
         Text(subtitle, color = if (focused) Color(0xFF282828) else SourcesMuted, fontSize = 11.sp, maxLines = 2)
     }
