@@ -1,10 +1,12 @@
 package com.smart222tech.pasha18tv.providers
 
 import android.content.Context
-import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.security.MessageDigest
 
 class ProviderManager(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("pashxxx_providers", Context.MODE_PRIVATE)
@@ -36,7 +38,12 @@ class ProviderManager(context: Context) {
     @Synchronized
     fun recordHealth(item: ProviderHealth) { health[item.providerId] = item }
 
-    fun importManifest(json: String): ProviderManifest {
+    fun importManifest(json: String, expectedSha256: String? = null): ProviderManifest {
+        if (!expectedSha256.isNullOrBlank()) {
+            val actual = MessageDigest.getInstance("SHA-256").digest(json.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+            require(actual.equals(expectedSha256.trim(), ignoreCase = true)) { "Manifest SHA-256 mismatch" }
+        }
         val manifest = ProviderManifestParser.parse(json)
         synchronized(this) {
             require(!manifests.containsKey(manifest.id)) { "Provider already exists: ${manifest.id}" }
@@ -56,14 +63,16 @@ class ProviderManager(context: Context) {
     suspend fun checkHealth(manifest: ProviderManifest): ProviderHealth {
         val started = System.currentTimeMillis()
         val result = runCatching {
-            val connection = (URL(manifest.baseUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 7000; readTimeout = 7000; requestMethod = "HEAD"
-                instanceFollowRedirects = true
+            withContext(Dispatchers.IO) {
+                val connection = (URL(manifest.baseUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 5000; readTimeout = 5000; requestMethod = "HEAD"
+                    instanceFollowRedirects = true
+                }
+                try {
+                    val code = connection.responseCode
+                    code in 200..499
+                } finally { connection.disconnect() }
             }
-            try {
-                val code = connection.responseCode
-                code in 200..499
-            } finally { connection.disconnect() }
         }
         val state = ProviderHealth(
             providerId = manifest.id,
