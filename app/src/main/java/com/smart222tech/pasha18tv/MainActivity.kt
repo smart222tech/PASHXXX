@@ -220,6 +220,27 @@ private fun PashxxxApp() {
                     NavItem("◎", tr(language, "Браузер", "Browser"), false, onMoveRight = { menuVisible = false }) {
                         context.startActivity(Intent(context, TvBrowserActivity::class.java))
                     }
+                    NavItem("▶", "Pornhub", false, onMoveRight = { menuVisible = false }) {
+                        menuVisible = false
+                        context.startActivity(Intent(context, TvBrowserActivity::class.java)
+                            .putExtra(TvBrowserActivity.EXTRA_START_URL, "https://www.pornhub.com/"))
+                    }
+                    NavItem("▣", "Dobbelina Repository", false, onMoveRight = { menuVisible = false }) {
+                        menuVisible = false
+                        context.startActivity(Intent(context, TvBrowserActivity::class.java)
+                            .putExtra(TvBrowserActivity.EXTRA_START_URL, "https://github.com/dobbelina/repository.dobbelina"))
+                    }
+                    NavItem("K", "Kodi", false, onMoveRight = { menuVisible = false }) {
+                        menuVisible = false
+                        val kodiIntent = context.packageManager.getLaunchIntentForPackage("org.xbmc.kodi")
+                        if (kodiIntent != null) {
+                            context.startActivity(kodiIntent)
+                        } else {
+                            Toast.makeText(context, tr(language, "Kodi не установлен. Сначала установи Kodi, затем добавь Dobbelina Repository в Kodi.", "Kodi is not installed. Install Kodi, then add Dobbelina Repository inside Kodi."), Toast.LENGTH_LONG).show()
+                            context.startActivity(Intent(context, TvBrowserActivity::class.java)
+                                .putExtra(TvBrowserActivity.EXTRA_START_URL, "https://github.com/dobbelina/repository.dobbelina"))
+                        }
+                    }
                     Spacer(Modifier.weight(1f))
                     NavItem("⚙", tr(language, "Настройки", "Settings"), tab == Tab.SETTINGS, onMoveRight = { menuVisible = false }) { tab = Tab.SETTINGS; menuVisible = false }
                     Text("18+  •  PASHXXX", color = Muted, fontSize = 10.sp)
