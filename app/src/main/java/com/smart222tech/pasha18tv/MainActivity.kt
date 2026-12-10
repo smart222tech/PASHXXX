@@ -220,6 +220,10 @@ private fun PashxxxApp() {
                     NavItem("◎", tr(language, "Браузер", "Browser"), false, onMoveRight = { menuVisible = false }) {
                         context.startActivity(Intent(context, TvBrowserActivity::class.java))
                     }
+                    NavItem("⌕", tr(language, "Источники", "Sources"), false, onMoveRight = { menuVisible = false }) {
+                        menuVisible = false
+                        context.startActivity(Intent(context, AdultSourcesActivity::class.java))
+                    }
                     NavItem("▶", "Pornhub", false, onMoveRight = { menuVisible = false }) {
                         menuVisible = false
                         context.startActivity(Intent(context, TvBrowserActivity::class.java)
