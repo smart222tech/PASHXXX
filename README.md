@@ -37,3 +37,6 @@ The workflow verifies the APK archive and checks the embedded application ID, ve
 - Includes catalogue search, category filters, local favorites and an internal full-screen embedded player.
 - The app applies an 18+ confirmation before requesting catalogue data.
 - Playback uses the provider's embed player; this is not a direct Media3 stream. Availability and embed behavior depend on the provider.
+
+
+Player test build: navigation auto-hide and HTML5 fullscreen support.
