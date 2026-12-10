@@ -42,3 +42,6 @@ The workflow verifies the APK archive and checks the embedded application ID, ve
 Player test build: navigation auto-hide and HTML5 fullscreen support.
 
 Build retry.
+
+
+Build validation: browser address field uses a single-line maxLines setting.
