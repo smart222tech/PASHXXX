@@ -14,7 +14,7 @@ Native Android TV / Fire TV application built with Kotlin, Jetpack Compose and A
 ## Current functionality
 
 - Native Compose TV interface with D-pad focus support.
-- Existing AdultEmbed JSON catalogue, category browsing, favorites and embedded player.
+- Existing AdultEmbed JSON catalogue, category browsing, favorites and embedded player (device playback still requires validation).
 - Existing browser activity for user-selected HTTPS websites.
 - 18+ confirmation gate before catalogue requests.
 - Optional adult-section PIN. PIN is stored as a salted SHA-256 hash; it is not transmitted.
@@ -27,9 +27,9 @@ Native Android TV / Fire TV application built with Kotlin, Jetpack Compose and A
 
 ## Built-in web sources
 
-Pornhub, XVideos, xHamster, XNXX, RedTube, YouPorn, Tube8, SpankBang, Eporner, TnaFlix, Porn.com, PornTrex, Motherless, OnlyFans, Fansly, ManyVids, Chaturbate, Stripchat, LiveJasmin, BongaCams and CamSoda.
+The built-in list is intentionally reduced to 12 established website shortcuts: Pornhub, XVideos, xHamster, XNXX, RedTube, YouPorn, Tube8, SpankBang, Eporner, TnaFlix, Porn.com and Chaturbate.
 
-These are website shortcuts and domain-scoped search targets, not native content-provider adapters. Each site may require its own account, age/region verification or supported browser. Availability and playback behavior are controlled by each website.
+The homepages of these 12 sites responded during an external reachability check. This does **not** prove that their videos play inside PASHXXX: these entries are browser shortcuts and domain-scoped search targets, not native content-provider adapters. Each site may require its own account, age/region verification or supported browser. Playback behavior is controlled by each website.
 
 ## Provider architecture
 
